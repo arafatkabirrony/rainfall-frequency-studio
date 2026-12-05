@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rainfall Frequency Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; color: #0f172a; }
+    .header-grad { background: linear-gradient(135deg, #0b2545 0%, #134074 55%, #0e5a78 100%); }
+    .step-card { transition: all 0.18s ease; }
+    .step-card.active { border-color: #0284c7; background: #f0f9ff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.14); }
+    .chip { transition: all 0.15s ease; cursor: pointer; user-select: none; }
+    .chip-included { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+    .chip-included:hover { background: #bae6fd; }
+    .chip-excluded { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; text-decoration: line-through; opacity: 0.85; }
+    .chip-excluded:hover { background: #fecaca; }
+    .table-wrap { max-height: 480px; overflow: auto; }
+    table th { position: sticky; top: 0; z-index: 10; }
+    .rank-1 { background: #dcfce7; color: #166534; font-weight: 700; }
+    .rank-2 { background: #e0f2fe; color: #075985; font-weight: 600; }
+    .rank-3 { background: #fef9c3; color: #854d0e; font-weight: 600; }
+    .rank-4 { background: #f1f5f9; color: #475569; font-weight: 600; }
+    .toast { transition: opacity 0.3s ease, transform 0.3s ease; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="header-grad text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-sky-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 19v2m4-2v2m4-2v2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Rainfall Frequency Studio</h1>
+          <p class="text-xs text-sky-200/90 mt-0.5">Developer: Arafat Kabir | &copy; 2026 Arafat Kabir</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnLoadSample" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium shadow-sm transition">
+          Load Sample Dataset
+        </button>
+        <button id="btnTemplate" class="px-3.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-100 border border-white/15 text-sm font-medium shadow-sm transition">
+          Template (.xlsx)
+        </button>
+        <button id="btnExportExcel" disabled class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition">
+          Download Excel Report
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+    <!-- Upload & Data Mapping Panel -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Dropzone -->
+        <div class="lg:col-span-4">
+          <label id="dropZone" for="fileInput" class="h-full min-h-[140px] flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-sky-500 bg-slate-50 hover:bg-sky-50/40 rounded-xl p-4 cursor-pointer transition text-center">
+            <svg class="w-8 h-8 text-sky-600 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+            <span class="text-sm font-semibold text-slate-700">Upload Excel (.xlsx, .xls) or CSV</span>
+            <span id="fileNameLabel" class="text-xs text-slate-500 mt-1 break-all">Click or drag &amp; drop file here</span>
+            <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Column & Parameter Configuration -->
+        <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sheet</label>
+            <select id="selSheet" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Header Row</label>
+            <select id="selHeaderRow" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+              <option value="0">Row 1</option>
+              <option value="1">Row 2</option>
+              <option value="2">Row 3</option>
+              <option value="3">Row 4</option>
+              <option value="4">Row 5</option>
+              <option value="5">Row 6</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Date / Time Mode</label>
+            <select id="selDateMode" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+              <option value="single">Single Date Column</option>
+              <option value="ymd">Separate Year / Month / Day</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Rainfall Column</label>
+            <select id="selRainCol" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+          </div>
+
+          <!-- Single Date Select -->
+          <div id="wrapSingleDate">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Date Column</label>
+            <select id="selDateCol" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+          </div>
+
+          <!-- Separate Year / Month / Day Selects -->
+          <div id="wrapYMD" class="hidden col-span-2 sm:col-span-3 grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Year Column</label>
+              <select id="selYearCol" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Month Column</label>
+              <select id="selMonthCol" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Day Column</label>
+              <select id="selDayCol" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Gumbel Parameters</label>
+            <select id="selGumbelMode" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+              <option value="asymptotic" selected>Asymptotic (Yn=0.5772, Sn=1.2825)</option>
+              <option value="finite">Finite-Sample (Table Yn, Sn)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Return Periods (Years)</label>
+            <input id="inpReturnPeriods" type="text" value="5, 10, 25, 50, 100" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Missing Sentinel Codes</label>
+            <input id="inpMissingCodes" type="text" value="-99.9, -999, -99" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Year Filter Bar -->
+      <div id="yearFilterSection" class="hidden border-t border-slate-200 pt-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">Year Inclusion &amp; Missing Value Filter</h3>
+            <span id="yearCountBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnExclEmpty" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 transition">Exclude 100% Missing Years</button>
+            <button id="btnExcl350" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition">Exclude Incomplete (&lt;350d)</button>
+            <button id="btnInclAll" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">Include All Years</button>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500">Click any year chip to exclude/include it. Chips marked <span class="text-amber-700 font-semibold">(Xm)</span> show the count of missing days in that year.</p>
+        <div id="yearChipsContainer" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1"></div>
+      </div>
+    </section>
+
+    <!-- 5-Step Pipeline Stepper -->
+    <section id="stepperSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+      <button data-step="1" class="step-card active flex items-center gap-3 p-3 rounded-xl border border-slate-200 text-left">
+        <span class="w-7 h-7 rounded-lg bg-sky-600 text-white font-bold text-xs flex items-center justify-center shrink-0">1</span>
+        <div>
+          <div class="text-xs font-bold text-slate-900">Missing Value Audit</div>
+          <div class="text-[11px] text-slate-500">Year-by-year data check</div>
+        </div>
+      </button>
+      <button data-step="2" class="step-card flex items-center gap-3 p-3 rounded-xl border border-slate-200 text-left">
+        <span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+        <div>
+          <div class="text-xs font-bold text-slate-900">Rolling &amp; Annual Max</div>
+          <div class="text-[11px] text-slate-500">1-Day to 10-Day AMS</div>
+        </div>
+      </button>
+      <button data-step="3" class="step-card flex items-center gap-3 p-3 rounded-xl border border-slate-200 text-left">
+        <span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+        <div>
+          <div class="text-xs font-bold text-slate-900">Gumbel Frequency</div>
+          <div class="text-[11px] text-slate-500">Design depth &amp; intensity</div>
+        </div>
+      </button>
+      <button data-step="4" class="step-card flex items-center gap-3 p-3 rounded-xl border border-slate-200 text-left">
+        <span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">4</span>
+        <div>
+          <div class="text-xs font-bold text-slate-900">Curve Fitting &amp; Graphs</div>
+          <div class="text-[11px] text-slate-500">4 equations &amp; best-fit rank</div>
+        </div>
+      </button>
+      <button data-step="5" class="step-card flex items-center gap-3 p-3 rounded-xl border border-slate-200 text-left">
+        <span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">5</span>
+        <div>
+          <div class="text-xs font-bold text-slate-900">Export Report</div>
+          <div class="text-[11px] text-slate-500">Download live-formula .xlsx</div>
+        </div>
+      </button>
+    </section>
+
+    <!-- Step Panels -->
+    <div id="panelsWrap" class="hidden space-y-6">
+
+      <!-- STEP 1: Missing Value Audit -->
+      <section id="step-1" class="step-panel space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">Total Records</div>
+            <div id="kpiTotalRows" class="text-xl font-bold text-slate-900 mt-1">—</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">Valid Rainfall Days</div>
+            <div id="kpiValidRows" class="text-xl font-bold text-emerald-700 mt-1">—</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">Missing / Null Days</div>
+            <div id="kpiMissRows" class="text-xl font-bold text-rose-600 mt-1">—</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">Years With Missing Data</div>
+            <div id="kpiMissYears" class="text-xl font-bold text-amber-600 mt-1">—</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Annual Data Completeness (Valid vs. Missing Days per Year)</h3>
+          <div class="h-72"><canvas id="chartMissing"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Year-by-Year Missing Value Audit Table</h3>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input id="chkOnlyMissing" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+              Show only years with missing values
+            </label>
+          </div>
+          <div class="table-wrap border border-slate-200 rounded-xl">
+            <table id="tblMissing" class="w-full text-xs sm:text-sm text-left border-collapse"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: Rolling & Annual Maximum Series -->
+      <section id="step-2" class="step-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Annual Maximum Series (AMS) Statistical Summary</h2>
+              <p class="text-xs text-slate-500">Rolling cumulative sums for 1-Day (24 hr) through 10-Day (240 hr) durations</p>
+            </div>
+            <span id="badgeSampleN" class="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold"></span>
+          </div>
+          <div class="table-wrap border border-slate-200 rounded-xl">
+            <table id="tblAmsStats" class="w-full text-xs sm:text-sm text-left border-collapse"></table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Annual Maximum Rainfall Time Series (mm)</h3>
+          <div class="h-72"><canvas id="chartAmsSeries"></canvas></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Annual Maximum Series Table by Year (mm)</h3>
+          <div class="table-wrap border border-slate-200 rounded-xl">
+            <table id="tblAmsYears" class="w-full text-xs sm:text-sm text-left border-collapse"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: Gumbel Frequency Analysis -->
+      <section id="step-3" class="step-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h2 class="text-base font-bold text-slate-900">Gumbel Design Rainfall Depth X<sub>T</sub> (mm)</h2>
+          <p class="text-xs text-slate-500">Computed via X<sub>T</sub> = &mu; + K<sub>T</sub>&sigma;, where K<sub>T</sub> = (Y<sub>T</sub> &minus; Y<sub>n</sub>) / S<sub>n</sub> and Y<sub>T</sub> = &minus;ln(&minus;ln(1 &minus; 1/T))</p>
+          <div class="table-wrap border border-slate-200 rounded-xl">
+            <table id="tblGumbelDepth" class="w-full text-xs sm:text-sm text-left border-collapse"></table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h2 class="text-base font-bold text-slate-900">Gumbel Rainfall Intensity I = X<sub>T</sub> / t (mm/hr)</h2>
+          <p class="text-xs text-slate-500">Target observed intensities across durations t = 24, 48, 72, 120, 168, and 240 hours</p>
+          <div class="table-wrap border border-slate-200 rounded-xl">
+            <table id="tblGumbelIntensity" class="w-full text-xs sm:text-sm text-left border-collapse"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 4: Curve Fitting & Graphs -->
+      <section id="step-4" class="step-panel hidden space-y-5">
+        <!-- Overall Best Equation Banner -->
+        <div id="bestModelBanner" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Overall Best-Fitted Equation</span>
+            <h3 id="bestModelTitle" class="text-base font-bold text-slate-900 mt-0.5">—</h3>
+            <p id="bestModelMetrics" class="text-xs text-slate-600 mt-0.5">—</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-semibold text-slate-700">Plot Return Period:</label>
+            <select id="selPlotReturn" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white"></select>
+          </div>
+        </div>
+
+        <!-- Fitted Equations Parameters & Goodness of Fit -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Fitted Curve Parameters (a, b, n) &amp; Goodness-of-Fit Assessment</h3>
+          <div class="table-wrap border border-slate-200 rounded-xl">
+            <table id="tblFitParams" class="w-full text-xs sm:text-sm text-left border-collapse"></table>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Fitted Intensity Curves Across Return Periods</h3>
+              <select id="selCurveEq" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold bg-white">
+                <option value="eq4">Eq (4): I = a / (t + b)^n</option>
+                <option value="eq1">Eq (1): I = a / (t + b)</option>
+                <option value="eq2">Eq (2): I = a / t^n</option>
+                <option value="eq3">Eq (3): I = a / (&radic;t + b)</option>
+              </select>
+            </div>
+            <div class="h-80"><canvas id="chartIdfAllT"></canvas></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">4-Equation Comparison (Selected Return Period)</h3>
+              <select id="selScaleType" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold bg-white">
+                <option value="linear">Linear Scale</option>
+                <option value="logarithmic">Log-Log Scale</option>
+              </select>
+            </div>
+            <div class="h-80"><canvas id="chartEqCompare"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Design Rainfall Calculator -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Design Intensity &amp; Depth Calculator</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Return Period T (yr)</label>
+              <select id="calcReturn" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Duration t (hours)</label>
+              <input id="calcDuration" type="number" min="0.5" max="720" step="0.5" value="24" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white" />
+            </div>
+            <div class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2" id="calcResults"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 5: Export Report -->
+      <section id="step-5" class="step-panel hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-base font-bold text-slate-900">Export Complete Excel Workbook (.xlsx)</h2>
+        <p class="text-xs sm:text-sm text-slate-600">Download a structured Excel workbook containing live Excel formulas matching the Closed-Form Talbot, Bernard, Ishiguro, and Sherman equations alongside Comparison Summary:</p>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs text-slate-700">
+          <li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>1. Cleaned_Daily_Data:</strong> Raw vs. cleaned rainfall series</li>
+          <li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>2. Missing_Value_Audit:</strong> Annual valid &amp; missing counts</li>
+          <li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>3. Annual_Max_Series:</strong> 1-Day to 10-Day AMS &amp; stats</li>
+          <li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>4. Gumbel_Depth_Intensity:</strong> Y<sub>T</sub>, K<sub>T</sub>, X<sub>T</sub>, and I</li>
+          <li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>5. Equation_Parameters_GoF:</strong> Fitted a, b, n, R&sup2;, RMSE, MAE</li>
+          <li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>6. Fitted_Intensities:</strong> Observed vs. predicted intensities</li>
+        </ul>
+        <div>
+          <button id="btnExportStep5" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition">
+            Download Excel Report (.xlsx)
+          </button>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+        </svg>
+      </div>
+      <h2 class="text-lg font-bold text-slate-800">Upload Rainfall Dataset to Begin</h2>
+      <p class="text-sm text-slate-500 max-w-xl mx-auto">Upload an Excel (.xlsx, .xls) or CSV file with either a single Date column or separate Year, Month, Day columns, or click <strong>Load Sample Dataset</strong> to explore the full 5-step frequency analysis pipeline.</p>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+      <span class="font-semibold text-slate-800">Rainfall Frequency Studio</span>
+      <span>Developer: Arafat Kabir | &copy; 2026 Arafat Kabir</span>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="toast fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900 opacity-0 pointer-events-none translate-y-2"></div>
+
+  <script>
+  (() => {
+    const DURATIONS_DAYS = [1, 2, 3, 5, 7, 10];
+    const T_HOURS = DURATIONS_DAYS.map(d => d * 24);
+    const GUMBEL_TABLE = [
+      [10, 0.4952, 0.9496], [15, 0.5128, 1.0206], [20, 0.5236, 1.0628],
+      [25, 0.5309, 1.0915], [30, 0.5362, 1.1124], [35, 0.5403, 1.1285],
+      [40, 0.5436, 1.1413], [45, 0.5463, 1.1519], [50, 0.5485, 1.1607],
+      [60, 0.5521, 1.1747], [70, 0.5548, 1.1854], [80, 0.5569, 1.1938],
+      [90, 0.5586, 1.2007], [100, 0.5600, 1.2065], [150, 0.5646, 1.2253],
+      [200, 0.5672, 1.2360], [500, 0.5724, 1.2588], [1000, 0.5745, 1.2685]
+    ];
+
+    const EQ_META = [
+      { id: 'eq1', label: 'Eq (1): I = a / (t + b)', fn: (t, p) => p[0] / (t + p[1]), params: ['a', 'b'] },
+      { id: 'eq2', label: 'Eq (2): I = a / t^n', fn: (t, p) => p[0] / Math.pow(t, p[1]), params: ['a', 'n'] },
+      { id: 'eq3', label: 'Eq (3): I = a / (sqrt(t) + b)', fn: (t, p) => p[0] / (Math.sqrt(t) + p[1]), params: ['a', 'b'] },
+      { id: 'eq4', label: 'Eq (4): I = a / (t + b)^n', fn: (t, p) => p[0] / Math.pow(t + p[1], p[2]), params: ['a', 'b', 'n'] }
+    ];
+
+    const state = {
+      workbook: null,
+      fileName: '',
+      rawRows: [],
+      headers: [],
+      headerRowIdx: 0,
+      records: [],
+      yearStats: {},
+      excludedYears: new Set(),
+      returnPeriods: [5, 10, 25, 50, 100],
+      amsYears: [],
+      amsByDur: {},
+      amsStats: {},
+      gumbelDepth: {},
+      gumbelIntensity: {},
+      fits: {},
+      overallSummary: [],
+      charts: { missing: null, ams: null, allT: null, compare: null }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg, type = 'info') {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = 'toast fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white ' +
+        (type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-900');
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+      }, 3200);
+    }
+
+    function fmt(v, d = 2) {
+      return (v === null || v === undefined || !isFinite(v)) ? '—' : Number(v).toFixed(d);
+    }
+
+    function getGumbelYnSn(n) {
+      if ($('selGumbelMode').value === 'asymptotic') {
+        return { yn: 0.5772156649, sn: 1.2825498302 };
+      }
+      if (n <= GUMBEL_TABLE[0][0]) return { yn: GUMBEL_TABLE[0][1], sn: GUMBEL_TABLE[0][2] };
+      const last = GUMBEL_TABLE[GUMBEL_TABLE.length - 1];
+      if (n >= last[0]) return { yn: 0.5772156649, sn: 1.2825498302 };
+      for (let i = 0; i < GUMBEL_TABLE.length - 1; i++) {
+        const [n1, y1, s1] = GUMBEL_TABLE[i];
+        const [n2, y2, s2] = GUMBEL_TABLE[i + 1];
+        if (n >= n1 && n <= n2) {
+          const f = (n - n1) / (n2 - n1);
+          return { yn: y1 + f * (y2 - y1), sn: s1 + f * (s2 - s1) };
+        }
+      }
+      return { yn: 0.5772156649, sn: 1.2825498302 };
+    }
+
+    function calcStats(arr) {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: 0, sd: 0, skew: 0, min: 0, max: 0 };
+      const mean = arr.reduce((a, b) => a + b, 0) / n;
+      let m2 = 0, m3 = 0;
+      for (const x of arr) {
+        const d = x - mean;
+        m2 += d * d;
+        m3 += d * d * d;
+      }
+      const sd = n > 1 ? Math.sqrt(m2 / (n - 1)) : 0;
+      const skew = (n > 2 && sd > 0) ? (n * m3) / ((n - 1) * (n - 2) * sd * sd * sd) : 0;
+      return { n, mean, sd, skew, min: Math.min(...arr), max: Math.max(...arr) };
+    }
+
+    // Nonlinear Least-Squares Optimization (Levenberg-Marquardt + Multi-Start)
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < n; col++) {
+        let piv = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+        }
+        [M[col], M[piv]] = [M[piv], M[col]];
+        if (Math.abs(M[col][col]) < 1e-12) return null;
+        for (let r = col + 1; r < n; r++) {
+          const factor = M[r][col] / M[col][col];
+          for (let c = col; c <= n; c++) M[r][c] -= factor * M[col][c];
+        }
+      }
+      const x = new Array(n).fill(0);
+      for (let r = n - 1; r >= 0; r--) {
+        let s = M[r][n];
+        for (let c = r + 1; c < n; c++) s -= M[r][c] * x[c];
+        x[r] = s / M[r][r];
+      }
+      return x;
+    }
+
+    function fitLevenbergMarquardt(fn, tArr, yArr, pInit, lower, upper) {
+      let p = [...pInit];
+      const m = tArr.length;
+      const k = p.length;
+      const clamp = arr => arr.map((v, i) => Math.min(upper[i], Math.max(lower[i], v)));
+      p = clamp(p);
+
+      const sse = params => {
+        let s = 0;
+        for (let i = 0; i < m; i++) {
+          const pred = fn(tArr[i], params);
+          if (!isFinite(pred)) return 1e30;
+          const r = yArr[i] - pred;
+          s += r * r;
+        }
+        return s;
+      };
+
+      let curErr = sse(p);
+      let lambda = 1e-3;
+
+      for (let iter = 0; iter < 150; iter++) {
+        const J = Array.from({ length: m }, () => new Array(k).fill(0));
+        const rVec = new Array(m).fill(0);
+        for (let i = 0; i < m; i++) {
+          rVec[i] = yArr[i] - fn(tArr[i], p);
+          for (let j = 0; j < k; j++) {
+            const eps = Math.max(1e-6, Math.abs(p[j]) * 1e-6);
+            const pPlus = [...p];
+            pPlus[j] += eps;
+            J[i][j] = (fn(tArr[i], pPlus) - fn(tArr[i], p)) / eps;
+          }
+        }
+
+        const JTJ = Array.from({ length: k }, () => new Array(k).fill(0));
+        const JTr = new Array(k).fill(0);
+        for (let r = 0; r < k; r++) {
+          for (let c = 0; c < k; c++) {
+            let sum = 0;
+            for (let i = 0; i < m; i++) sum += J[i][r] * J[i][c];
+            JTJ[r][c] = sum;
+          }
+          let sumR = 0;
+          for (let i = 0; i < m; i++) sumR += J[i][r] * rVec[i];
+          JTr[r] = sumR;
+        }
+
+        for (let d = 0; d < k; d++) JTJ[d][d] += lambda * (JTJ[d][d] + 1e-6);
+        const delta = solveLinearSystem(JTJ, JTr);
+        if (!delta) { lambda *= 10; continue; }
+
+        const cand = clamp(p.map((v, j) => v + delta[j]));
+        const candErr = sse(cand);
+        if (candErr < curErr) {
+          p = cand;
+          if (Math.abs(curErr - candErr) < 1e-11) break;
+          curErr = candErr;
+          lambda = Math.max(1e-7, lambda * 0.3);
+        } else {
+          lambda *= 5;
+        }
+      }
+      return { params: p, sse: curErr };
+    }
+
+    function fitFourEquations(tArr, yArr) {
+      const N = tArr.length;
+      const yMean = yArr.reduce((a, b) => a + b, 0) / N;
+      const ssTot = yArr.reduce((s, y) => s + Math.pow(y - yMean, 2), 0);
+
+      // Exact sums matching Excel Closed-Form Least Squares (Talbot, Bernard, Ishiguro, Sherman)
+      const sumI = yArr.reduce((a, b) => a + b, 0);
+      const sumI2 = yArr.reduce((a, b) => a + b * b, 0);
+
+      // Eq (1): Talbot Formula -> I = a / (t + b)
+      const sumIt = tArr.reduce((s, t, i) => s + yArr[i] * t, 0);
+      const sumI2t = tArr.reduce((s, t, i) => s + yArr[i] * yArr[i] * t, 0);
+      const denom1 = N * sumI2 - sumI * sumI;
+      const a1 = (sumIt * sumI2 - sumI2t * sumI) / denom1;
+      const b1 = (sumIt * sumI - sumI2t * N) / denom1;
+      const p1 = [a1, b1];
+
+      // Eq (2): Bernard Formula -> I = a / t^n (Log10 Linear Regression)
+      const logT = tArr.map(t => Math.log10(t));
+      const logI = yArr.map(y => Math.log10(y));
+      const sumLogT = logT.reduce((a, b) => a + b, 0);
+      const sumLogI = logI.reduce((a, b) => a + b, 0);
+      const sumLogT2 = logT.reduce((a, b) => a + b * b, 0);
+      const sumLogTLogI = logT.reduce((s, lt, i) => s + lt * logI[i], 0);
+      const denom2 = N * sumLogT2 - sumLogT * sumLogT;
+      const logA2 = (sumLogI * sumLogT2 - sumLogTLogI * sumLogT) / denom2;
+      const a2 = Math.pow(10, logA2);
+      const n2 = (sumLogI * sumLogT - sumLogTLogI * N) / denom2;
+      const p2 = [a2, n2];
+
+      // Eq (3): Ishiguro Formula -> I = a / (sqrt(t) + b)
+      const sqrtT = tArr.map(t => Math.sqrt(t));
+      const sumIsqrtT = tArr.reduce((s, _, i) => s + yArr[i] * sqrtT[i], 0);
+      const sumI2sqrtT = tArr.reduce((s, _, i) => s + yArr[i] * yArr[i] * sqrtT[i], 0);
+      const a3 = (sumIsqrtT * sumI2 - sumI2sqrtT * sumI) / denom1;
+      const b3 = (sumIsqrtT * sumI - sumI2sqrtT * N) / denom1;
+      const p3 = [a3, b3];
+
+      // Eq (4): Sherman General Formula -> I = a / (t + b)^n (Log10 Linear Regression + Optimal b minimizing SSE)
+      const minT = Math.min(...tArr);
+      const bLower = Math.max(-20, -minT + 0.5);
+      const bUpper = 150;
+      const evalShermanB = (bCand) => {
+        const ltb = tArr.map(t => Math.log10(t + bCand));
+        const sLtb = ltb.reduce((a, b) => a + b, 0);
+        const sLtb2 = ltb.reduce((a, b) => a + b * b, 0);
+        const sLtbLogI = ltb.reduce((s, v, i) => s + v * logI[i], 0);
+        const den = N * sLtb2 - sLtb * sLtb;
+        if (Math.abs(den) < 1e-14) return { sse: 1e30, a: 1, b: bCand, n: 1 };
+        const logA = (sumLogI * sLtb2 - sLtbLogI * sLtb) / den;
+        const nVal = (sumLogI * sLtb - sLtbLogI * N) / den;
+        const aVal = Math.pow(10, logA);
+        let sse = 0;
+        for (let i = 0; i < N; i++) {
+          const pred = aVal / Math.pow(tArr[i] + bCand, nVal);
+          const diff = yArr[i] - pred;
+          sse += diff * diff;
+        }
+        return { sse, a: aVal, b: bCand, n: nVal };
+      };
+
+      // Coarse-to-fine 1D search over b (matches Excel Solver GRG Nonlinear minimizing SSE)
+      let best4 = evalShermanB(15);
+      for (let b = bLower; b <= bUpper; b += 0.25) {
+        const cand = evalShermanB(b);
+        if (cand.sse < best4.sse) best4 = cand;
+      }
+      let step = 0.25;
+      for (let ref = 0; ref < 8; ref++) {
+        const lo = Math.max(bLower, best4.b - step);
+        const hi = Math.min(bUpper, best4.b + step);
+        step /= 10;
+        for (let b = lo; b <= hi + step * 0.1; b += step) {
+          const cand = evalShermanB(b);
+          if (cand.sse < best4.sse) best4 = cand;
+        }
+      }
+      const p4 = [best4.a, best4.b, best4.n];
+
+      const paramMap = { eq1: p1, eq2: p2, eq3: p3, eq4: p4 };
+      const res = {};
+      for (const meta of EQ_META) {
+        const params = paramMap[meta.id];
+        const preds = tArr.map(t => meta.fn(t, params));
+        const sse = yArr.reduce((s, y, i) => s + Math.pow(y - preds[i], 2), 0);
+        const r2 = ssTot > 0 ? 1 - sse / ssTot : 1;
+        const rmse = Math.sqrt(sse / N);
+        const mae = yArr.reduce((s, y, i) => s + Math.abs(y - preds[i]), 0) / N;
+        res[meta.id] = {
+          id: meta.id,
+          label: meta.label,
+          params,
+          preds,
+          r2,
+          rmse,
+          mae
+        };
+      }
+      return res;
+    }
+
+    // Parsing Excel / CSV
+    function parseExcelDate(val) {
+      if (val instanceof Date && !isNaN(val)) return val;
+      if (typeof val === 'number' && val > 1000 && val < 100000) {
+        const utcDays = Math.floor(val - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      }
+      if (typeof val === 'string') {
+        const s = val.trim();
+        if (!s) return null;
+        const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+        if (m) {
+          let p1 = parseInt(m[1], 10), p2 = parseInt(m[2], 10), y = parseInt(m[3], 10);
+          if (y < 100) y += y > 30 ? 1900 : 2000;
+          if (p1 > 12) return new Date(y, p2 - 1, p1);
+          return new Date(y, p1 - 1, p2);
+        }
+        const d = new Date(s);
+        if (!isNaN(d)) return d;
+      }
+      return null;
+    }
+
+    function getMissingCodes() {
+      return $('inpMissingCodes').value
+        .split(',')
+        .map(s => parseFloat(s.trim()))
+        .filter(n => isFinite(n));
+    }
+
+    function parseRain(val, sentinelList) {
+      if (val === null || val === undefined || val === '') return null;
+      if (typeof val === 'number') {
+        if (!isFinite(val) || val < 0) return null;
+        for (const c of sentinelList) {
+          if (Math.abs(val - c) < 1e-6) return null;
+        }
+        return val;
+      }
+      const s = String(val).trim().toUpperCase();
+      if (!s || s === '-' || s === 'NA' || s === 'N/A' || s === 'NULL' || s === 'NAN') return null;
+      if (s === 'T' || s === 'TRACE') return 0;
+      const num = parseFloat(s.replace(/,/g, ''));
+      if (!isFinite(num) || num < 0) return null;
+      for (const c of sentinelList) {
+        if (Math.abs(num - c) < 1e-6) return null;
+      }
+      return num;
+    }
+
+    function detectHeaderRow(rows) {
+      const limit = Math.min(rows.length, 10);
+      for (let r = 0; r < limit; r++) {
+        const row = rows[r] || [];
+        const nonEmpty = row.filter(c => c !== null && c !== undefined && String(c).trim() !== '');
+        if (nonEmpty.length < 2) continue;
+        const joined = nonEmpty.map(c => String(c).toLowerCase()).join(' ');
+        if (/(date|time|year|month|day|rain|precip|pr|value)/.test(joined)) return r;
+      }
+      return 0;
+    }
+
+    function loadSheet(sheetName, forceHeader = null) {
+      const ws = state.workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+      state.rawRows = rows;
+      const hIdx = forceHeader !== null ? forceHeader : detectHeaderRow(rows);
+      state.headerRowIdx = hIdx;
+      $('selHeaderRow').value = String(Math.min(5, hIdx));
+
+      const rawHeaders = rows[hIdx] || [];
+      const headers = rawHeaders.map((c, i) => ({
+        idx: i,
+        name: (c !== null && c !== undefined && String(c).trim() !== '') ? String(c).trim() : `Column_${i + 1}`
+      }));
+      state.headers = headers;
+
+      const fillSelect = sel => {
+        sel.innerHTML = '';
+        headers.forEach(h => {
+          const opt = document.createElement('option');
+          opt.value = String(h.idx);
+          opt.textContent = h.name;
+          sel.appendChild(opt);
+        });
+      };
+
+      fillSelect($('selDateCol'));
+      fillSelect($('selYearCol'));
+      fillSelect($('selMonthCol'));
+      fillSelect($('selDayCol'));
+      fillSelect($('selRainCol'));
+
+      const yCol = headers.find(h => /^year$/i.test(h.name));
+      const mCol = headers.find(h => /^month$/i.test(h.name));
+      const dCol = headers.find(h => /^day$/i.test(h.name));
+      const dtCol = headers.find(h => /(datetime|date|time|timestamp)/i.test(h.name));
+
+      if (yCol && mCol && dCol) {
+        $('selDateMode').value = 'ymd';
+        $('selYearCol').value = String(yCol.idx);
+        $('selMonthCol').value = String(mCol.idx);
+        $('selDayCol').value = String(dCol.idx);
+      } else {
+        $('selDateMode').value = 'single';
+        if (dtCol) $('selDateCol').value = String(dtCol.idx);
+      }
+      syncDateModeUI();
+
+      const rainCol =
+        headers.find(h => /^(pr|rain|rainfall|precip|precipitation)$/i.test(h.name)) ||
+        headers.find(h => /(rain|precip|pr|value|mm)/i.test(h.name) && !/(id|year|month|day|date|tmax|tmin)/i.test(h.name)) ||
+        headers[Math.min(1, headers.length - 1)];
+      if (rainCol) $('selRainCol').value = String(rainCol.idx);
+
+      state.excludedYears.clear();
+      ingestAndRun();
+    }
+
+    function syncDateModeUI() {
+      const mode = $('selDateMode').value;
+      if (mode === 'ymd') {
+        $('wrapSingleDate').classList.add('hidden');
+        $('wrapYMD').classList.remove('hidden');
+      } else {
+        $('wrapSingleDate').classList.remove('hidden');
+        $('wrapYMD').classList.add('hidden');
+      }
+    }
+
+    function ingestAndRun() {
+      if (!state.rawRows.length) return;
+      const mode = $('selDateMode').value;
+      const rainIdx = parseInt($('selRainCol').value, 10);
+      const sentinels = getMissingCodes();
+
+      const records = [];
+      const yearStats = {};
+
+      for (let r = state.headerRowIdx + 1; r < state.rawRows.length; r++) {
+        const row = state.rawRows[r];
+        if (!row) continue;
+
+        let dt = null;
+        if (mode === 'ymd') {
+          const yy = parseInt(row[parseInt($('selYearCol').value, 10)], 10);
+          const mm = parseInt(row[parseInt($('selMonthCol').value, 10)], 10);
+          const dd = parseInt(row[parseInt($('selDayCol').value, 10)], 10);
+          if (yy > 1800 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+            dt = new Date(yy, mm - 1, dd);
+          }
+        } else {
+          dt = parseExcelDate(row[parseInt($('selDateCol').value, 10)]);
+        }
+        if (!dt || isNaN(dt)) continue;
+
+        const yr = dt.getFullYear();
+        const rawVal = row[rainIdx];
+        const cleanVal = parseRain(rawVal, sentinels);
+
+        if (!yearStats[yr]) yearStats[yr] = { total: 0, valid: 0, missing: 0 };
+        yearStats[yr].total++;
+        if (cleanVal === null) yearStats[yr].missing++;
+        else yearStats[yr].valid++;
+
+        const dateStr = `${yr}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        records.push({ dateObj: dt, dateStr, year: yr, rawVal, val: cleanVal });
+      }
+
+      if (!records.length) {
+        showToast('No valid records detected. Check Date Mode, Sheet, or Header Row.', 'error');
+        return;
+      }
+
+      records.sort((a, b) => a.dateObj - b.dateObj);
+      state.records = records;
+      state.yearStats = yearStats;
+
+      // Auto-exclude years with 0 valid days on first load
+      Object.entries(yearStats).forEach(([yr, st]) => {
+        if (st.valid === 0) state.excludedYears.add(Number(yr));
+      });
+
+      renderYearChips();
+      computePipeline();
+    }
+
+    function renderYearChips() {
+      const container = $('yearChipsContainer');
+      const years = Object.keys(state.yearStats).map(Number).sort((a, b) => a - b);
+      container.innerHTML = '';
+      let activeCount = 0;
+
+      years.forEach(yr => {
+        const st = state.yearStats[yr];
+        const isExcl = state.excludedYears.has(yr);
+        if (!isExcl) activeCount++;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `chip px-2.5 py-1 rounded-md text-xs font-semibold ${isExcl ? 'chip-excluded' : 'chip-included'}`;
+        const missTag = st.missing > 0 ? ` <span class="text-[10px] ${isExcl ? 'text-rose-800' : 'text-amber-700'}">(${st.missing}m)</span>` : '';
+        chip.innerHTML = `${yr}${missTag}`;
+        chip.title = `Year ${yr}: ${st.valid} valid, ${st.missing} missing out of ${st.total} rows`;
+        chip.addEventListener('click', () => {
+          if (state.excludedYears.has(yr)) state.excludedYears.delete(yr);
+          else state.excludedYears.add(yr);
+          renderYearChips();
+          computePipeline();
+        });
+        container.appendChild(chip);
+      });
+
+      $('yearCountBadge').textContent = `${activeCount} / ${years.length} Years Active`;
+      $('yearFilterSection').classList.remove('hidden');
+    }
+
+    function computePipeline() {
+      const rps = $('inpReturnPeriods').value
+        .split(',')
+        .map(s => parseFloat(s.trim()))
+        .filter(n => isFinite(n) && n > 1);
+      state.returnPeriods = rps.length ? rps : [5, 10, 25, 50, 100];
+
+      // Group active years for intra-year rolling sums
+      const byYear = {};
+      for (const rec of state.records) {
+        if (state.excludedYears.has(rec.year)) continue;
+        if (!byYear[rec.year]) byYear[rec.year] = [];
+        byYear[rec.year].push(rec);
+      }
+
+      const years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+      const amsByDur = {};
+      DURATIONS_DAYS.forEach(d => amsByDur[d] = {});
+      const validYears = [];
+
+      for (const yr of years) {
+        const yRecs = byYear[yr];
+        const hasValid = yRecs.some(r => r.val !== null && r.val > 0);
+        if (!hasValid) continue;
+
+        const vals = yRecs.map(r => r.val === null ? 0 : r.val);
+        const prefix = new Float64Array(vals.length + 1);
+        for (let i = 0; i < vals.length; i++) prefix[i + 1] = prefix[i] + vals[i];
+
+        let okYear = true;
+        const yrMax = {};
+        for (const d of DURATIONS_DAYS) {
+          let mx = -Infinity;
+          for (let i = d; i <= vals.length; i++) {
+            const s = prefix[i] - prefix[i - d];
+            if (s > mx) mx = s;
+          }
+          if (!isFinite(mx) || mx <= 0) { okYear = false; break; }
+          yrMax[d] = mx;
+        }
+
+        if (okYear) {
+          validYears.push(yr);
+          DURATIONS_DAYS.forEach(d => amsByDur[d][yr] = yrMax[d]);
+        }
+      }
+
+      if (validYears.length < 3) {
+        showToast('At least 3 valid years with positive rainfall are required.', 'error');
+        return;
+      }
+
+      state.amsYears = validYears;
+      state.amsByDur = amsByDur;
+      state.amsStats = {};
+      state.gumbelDepth = {};
+      state.gumbelIntensity = {};
+      state.fits = {};
+
+      const n = validYears.length;
+      const { yn, sn } = getGumbelYnSn(n);
+
+      for (const d of DURATIONS_DAYS) {
+        const arr = validYears.map(yr => amsByDur[d][yr]);
+        const st = calcStats(arr);
+        state.amsStats[d] = st;
+        state.gumbelDepth[d] = {};
+        state.gumbelIntensity[d] = {};
+
+        for (const T of state.returnPeriods) {
+          const yt = -Math.log(-Math.log(1 - 1 / T));
+          const kt = (yt - yn) / sn;
+          const depth = st.mean + kt * st.sd;
+          const intensity = depth / (d * 24);
+          state.gumbelDepth[d][T] = { yt, kt, depth };
+          state.gumbelIntensity[d][T] = intensity;
+        }
+      }
+
+      // Fit 4 IDF Equations per Return Period
+      const agg = {};
+      EQ_META.forEach(m => agg[m.id] = { id: m.id, label: m.label, r2: [], rmse: [], mae: [] });
+
+      for (const T of state.returnPeriods) {
+        const yVec = DURATIONS_DAYS.map(d => state.gumbelIntensity[d][T]);
+        const fitMap = fitFourEquations(T_HOURS, yVec);
+        state.fits[T] = fitMap;
+        EQ_META.forEach(m => {
+          agg[m.id].r2.push(fitMap[m.id].r2);
+          agg[m.id].rmse.push(fitMap[m.id].rmse);
+          agg[m.id].mae.push(fitMap[m.id].mae);
+        });
+      }
+
+      const summary = EQ_META.map(m => {
+        const len = state.returnPeriods.length;
+        const meanR2 = agg[m.id].r2.reduce((a, b) => a + b, 0) / len;
+        const meanRmse = agg[m.id].rmse.reduce((a, b) => a + b, 0) / len;
+        const meanMae = agg[m.id].mae.reduce((a, b) => a + b, 0) / len;
+        return { id: m.id, label: m.label, meanR2, meanRmse, meanMae };
+      }).sort((a, b) => b.meanR2 - a.meanR2);
+
+      summary.forEach((s, idx) => s.rank = idx + 1);
+      state.overallSummary = summary;
+
+      $('emptyState').classList.add('hidden');
+      $('stepperSection').classList.remove('hidden');
+      $('panelsWrap').classList.remove('hidden');
+      $('btnExportExcel').disabled = false;
+
+      renderStep1();
+      renderStep2();
+      renderStep3();
+      renderStep4();
+    }
+
+    // =========================================================================
+    // STEP RENDERERS
+    // =========================================================================
+    function renderStep1() {
+      const total = state.records.length;
+      const valid = state.records.filter(r => r.val !== null).length;
+      const miss = total - valid;
+      const years = Object.keys(state.yearStats).map(Number).sort((a, b) => a - b);
+      const missYearsCount = years.filter(yr => state.yearStats[yr].missing > 0).length;
+
+      $('kpiTotalRows').textContent = total.toLocaleString();
+      $('kpiValidRows').textContent = valid.toLocaleString();
+      $('kpiMissRows').textContent = miss.toLocaleString();
+      $('kpiMissYears').textContent = `${missYearsCount} / ${years.length}`;
+
+      // Missing Stacked Bar Chart
+      const ctx = $('chartMissing').getContext('2d');
+      if (state.charts.missing) state.charts.missing.destroy();
+      state.charts.missing = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: years,
+          datasets: [
+            { label: 'Valid Days', data: years.map(yr => state.yearStats[yr].valid), backgroundColor: '#0284c7' },
+            { label: 'Missing Days', data: years.map(yr => state.yearStats[yr].missing), backgroundColor: '#f43f5e' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, ticks: { maxRotation: 45, font: { size: 10 } } },
+            y: { stacked: true, title: { display: true, text: 'Number of Days' } }
+          },
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      const onlyMiss = $('chkOnlyMissing').checked;
+      const filtered = onlyMiss ? years.filter(yr => state.yearStats[yr].missing > 0) : years;
+      const tbl = $('tblMissing');
+      let html = `<thead class="bg-slate-800 text-white"><tr>
+        <th class="px-3 py-2.5">Year</th>
+        <th class="px-3 py-2.5 text-right">Total Rows</th>
+        <th class="px-3 py-2.5 text-right">Valid Days</th>
+        <th class="px-3 py-2.5 text-right">Missing Days</th>
+        <th class="px-3 py-2.5 text-right">Completeness (%)</th>
+        <th class="px-3 py-2.5 text-center">Status</th>
+      </tr></thead><tbody class="divide-y divide-slate-200">`;
+
+      filtered.forEach(yr => {
+        const st = state.yearStats[yr];
+        const pct = st.total > 0 ? (st.valid / st.total) * 100 : 0;
+        const excl = state.excludedYears.has(yr);
+        html += `<tr class="${st.missing > 0 ? 'bg-amber-50/40' : 'hover:bg-slate-50'}">
+          <td class="px-3 py-1.5 font-semibold text-slate-800">${yr}</td>
+          <td class="px-3 py-1.5 text-right font-mono">${st.total}</td>
+          <td class="px-3 py-1.5 text-right font-mono text-emerald-700">${st.valid}</td>
+          <td class="px-3 py-1.5 text-right font-mono ${st.missing > 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${st.missing}</td>
+          <td class="px-3 py-1.5 text-right font-mono">${pct.toFixed(1)}%</td>
+          <td class="px-3 py-1.5 text-center">
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${excl ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
+              ${excl ? 'Excluded' : 'Included'}
+            </span>
+          </td>
+        </tr>`;
+      });
+      html += `</tbody>`;
+      tbl.innerHTML = html;
+    }
+
+    function renderStep2() {
+      $('badgeSampleN').textContent = `Valid Sample Size N = ${state.amsYears.length} years`;
+
+      const tblStats = $('tblAmsStats');
+      let h1 = `<thead class="bg-slate-800 text-white"><tr>
+        <th class="px-3 py-2.5">Duration</th>
+        <th class="px-3 py-2.5 text-right">t (hr)</th>
+        <th class="px-3 py-2.5 text-right">Sample N</th>
+        <th class="px-3 py-2.5 text-right">Mean (mm)</th>
+        <th class="px-3 py-2.5 text-right">Std Dev (mm)</th>
+        <th class="px-3 py-2.5 text-right">Skewness</th>
+        <th class="px-3 py-2.5 text-right">Min (mm)</th>
+        <th class="px-3 py-2.5 text-right">Max (mm)</th>
+      </tr></thead><tbody class="divide-y divide-slate-200">`;
+
+      DURATIONS_DAYS.forEach(d => {
+        const s = state.amsStats[d];
+        h1 += `<tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-bold text-slate-800">${d}-Day</td>
+          <td class="px-3 py-2 text-right font-mono">${d * 24}</td>
+          <td class="px-3 py-2 text-right font-mono">${s.n}</td>
+          <td class="px-3 py-2 text-right font-mono font-semibold text-sky-700">${fmt(s.mean, 2)}</td>
+          <td class="px-3 py-2 text-right font-mono">${fmt(s.sd, 2)}</td>
+          <td class="px-3 py-2 text-right font-mono">${fmt(s.skew, 3)}</td>
+          <td class="px-3 py-2 text-right font-mono">${fmt(s.min, 1)}</td>
+          <td class="px-3 py-2 text-right font-mono font-semibold">${fmt(s.max, 1)}</td>
+        </tr>`;
+      });
+      h1 += `</tbody>`;
+      tblStats.innerHTML = h1;
+
+      // AMS Time Series Chart
+      const ctx = $('chartAmsSeries').getContext('2d');
+      if (state.charts.ams) state.charts.ams.destroy();
+      const colors = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#1e293b'];
+      state.charts.ams = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: state.amsYears,
+          datasets: DURATIONS_DAYS.map((d, idx) => ({
+            label: `${d}-Day Max`,
+            data: state.amsYears.map(yr => state.amsByDur[d][yr]),
+            borderColor: colors[idx],
+            backgroundColor: colors[idx],
+            borderWidth: d === 1 ? 2.4 : 1.5,
+            pointRadius: 2,
+            tension: 0.2
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { title: { display: true, text: 'Year' } },
+            y: { title: { display: true, text: 'Annual Maximum Rainfall (mm)' } }
+          },
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      // AMS Year Table
+      const tblYrs = $('tblAmsYears');
+      let h2 = `<thead class="bg-slate-800 text-white"><tr>
+        <th class="px-3 py-2.5">Year</th>`;
+      DURATIONS_DAYS.forEach(d => h2 += `<th class="px-3 py-2.5 text-right">${d}-Day (mm)</th>`);
+      h2 += `</tr></thead><tbody class="divide-y divide-slate-200">`;
+      state.amsYears.forEach(yr => {
+        h2 += `<tr class="hover:bg-slate-50"><td class="px-3 py-1.5 font-semibold text-slate-800">${yr}</td>`;
+        DURATIONS_DAYS.forEach(d => h2 += `<td class="px-3 py-1.5 text-right font-mono">${fmt(state.amsByDur[d][yr], 1)}</td>`);
+        h2 += `</tr>`;
+      });
+      h2 += `</tbody>`;
+      tblYrs.innerHTML = h2;
+    }
+
+    function renderStep3() {
+      const rps = state.returnPeriods;
+      // Depth Table
+      let hd = `<thead class="bg-slate-800 text-white"><tr>
+        <th class="px-3 py-2.5">Duration</th>
+        <th class="px-3 py-2.5 text-right">t (hr)</th>`;
+      rps.forEach(T => hd += `<th class="px-3 py-2.5 text-right">${T}-Yr Depth (mm)</th>`);
+      hd += `</tr></thead><tbody class="divide-y divide-slate-200">`;
+
+      DURATIONS_DAYS.forEach(d => {
+        hd += `<tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-bold text-slate-800">${d}-Day</td>
+          <td class="px-3 py-2 text-right font-mono">${d * 24}</td>`;
+        rps.forEach(T => hd += `<td class="px-3 py-2 text-right font-mono font-semibold text-slate-800">${fmt(state.gumbelDepth[d][T].depth, 2)}</td>`);
+        hd += `</tr>`;
+      });
+      hd += `</tbody>`;
+      $('tblGumbelDepth').innerHTML = hd;
+
+      // Intensity Table
+      let hi = `<thead class="bg-slate-800 text-white"><tr>
+        <th class="px-3 py-2.5">Duration</th>
+        <th class="px-3 py-2.5 text-right">t (hr)</th>`;
+      rps.forEach(T => hi += `<th class="px-3 py-2.5 text-right">${T}-Yr I (mm/hr)</th>`);
+      hi += `</tr></thead><tbody class="divide-y divide-slate-200">`;
+
+      DURATIONS_DAYS.forEach(d => {
+        hi += `<tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-bold text-slate-800">${d}-Day</td>
+          <td class="px-3 py-2 text-right font-mono">${d * 24}</td>`;
+        rps.forEach(T => hi += `<td class="px-3 py-2 text-right font-mono font-semibold text-sky-700">${fmt(state.gumbelIntensity[d][T], 4)}</td>`);
+        hi += `</tr>`;
+      });
+      hi += `</tbody>`;
+      $('tblGumbelIntensity').innerHTML = hi;
+    }
+
+    function renderStep4() {
+      const best = state.overallSummary[0];
+      $('bestModelTitle').textContent = `${best.label} — Rank #1 Overall`;
+      $('bestModelMetrics').textContent = `Mean R² = ${best.meanR2.toFixed(6)} | Mean RMSE = ${best.meanRmse.toFixed(4)} mm/hr | Mean MAE = ${best.meanMae.toFixed(4)} mm/hr`;
+      $('selCurveEq').value = best.id;
+
+      // Populate Return Period selects
+      const selPlot = $('selPlotReturn');
+      const selCalc = $('calcReturn');
+      const prevPlot = parseFloat(selPlot.value);
+      selPlot.innerHTML = '';
+      selCalc.innerHTML = '';
+      state.returnPeriods.forEach(T => {
+        const o1 = document.createElement('option');
+        o1.value = String(T); o1.textContent = `${T}-Year`;
+        selPlot.appendChild(o1);
+
+        const o2 = document.createElement('option');
+        o2.value = String(T); o2.textContent = `${T}-Year`;
+        selCalc.appendChild(o2);
+      });
+      if (state.returnPeriods.includes(prevPlot)) selPlot.value = String(prevPlot);
+      else selPlot.value = String(state.returnPeriods[state.returnPeriods.length - 1]);
+
+      // Parameters Table
+      const tbl = $('tblFitParams');
+      let html = `<thead class="bg-slate-800 text-white"><tr>
+        <th class="px-3 py-2.5">Return Period</th>
+        <th class="px-3 py-2.5">Equation</th>
+        <th class="px-3 py-2.5 text-right">a</th>
+        <th class="px-3 py-2.5 text-right">b</th>
+        <th class="px-3 py-2.5 text-right">n</th>
+        <th class="px-3 py-2.5 text-right">R&sup2;</th>
+        <th class="px-3 py-2.5 text-right">RMSE (mm/hr)</th>
+        <th class="px-3 py-2.5 text-right">MAE (mm/hr)</th>
+      </tr></thead><tbody class="divide-y divide-slate-200">`;
+
+      state.returnPeriods.forEach(T => {
+        const fMap = state.fits[T];
+        const sortedIds = EQ_META.map(m => m.id).sort((x, y) => fMap[y].r2 - fMap[x].r2);
+        const topId = sortedIds[0];
+
+        EQ_META.forEach(m => {
+          const item = fMap[m.id];
+          const isTop = m.id === topId;
+          const aVal = item.params[0];
+          const bVal = (m.id === 'eq1' || m.id === 'eq3' || m.id === 'eq4') ? item.params[1] : null;
+          const nVal = m.id === 'eq2' ? item.params[1] : (m.id === 'eq4' ? item.params[2] : null);
+
+          html += `<tr class="${isTop ? 'bg-emerald-50/60' : 'hover:bg-slate-50'}">
+            <td class="px-3 py-1.5 font-semibold text-slate-800">${T}-Yr</td>
+            <td class="px-3 py-1.5 ${isTop ? 'font-bold text-emerald-800' : 'text-slate-700'}">${m.label}</td>
+            <td class="px-3 py-1.5 text-right font-mono">${fmt(aVal, 4)}</td>
+            <td class="px-3 py-1.5 text-right font-mono">${bVal !== null ? fmt(bVal, 4) : '—'}</td>
+            <td class="px-3 py-1.5 text-right font-mono">${nVal !== null ? fmt(nVal, 4) : '—'}</td>
+            <td class="px-3 py-1.5 text-right font-mono font-semibold">${item.r2.toFixed(6)}</td>
+            <td class="px-3 py-1.5 text-right font-mono">${item.rmse.toFixed(4)}</td>
+            <td class="px-3 py-1.5 text-right font-mono">${item.mae.toFixed(4)}</td>
+          </tr>`;
+        });
+      });
+      html += `</tbody>`;
+      tbl.innerHTML = html;
+
+      renderStep4Charts();
+      updateCalculator();
+    }
+
+    function renderStep4Charts() {
+      const eqId = $('selCurveEq').value;
+      const eqMeta = EQ_META.find(m => m.id === eqId);
+      const tGrid = [];
+      for (let t = 24; t <= 240; t += 6) tGrid.push(t);
+
+      // Chart 1: All Return Periods for Selected Equation
+      const ctx1 = $('chartIdfAllT').getContext('2d');
+      if (state.charts.allT) state.charts.allT.destroy();
+      const palette = ['#0284c7', '#10b981', '#f59e0b', '#ec4899', '#7c3aed', '#0f172a'];
+
+      const ds1 = [];
+      state.returnPeriods.forEach((T, idx) => {
+        const fit = state.fits[T][eqId];
+        const col = palette[idx % palette.length];
+        ds1.push({
+          label: `${T}-Yr Fitted`,
+          data: tGrid.map(t => ({ x: t, y: Number(eqMeta.fn(t, fit.params).toFixed(4)) })),
+          borderColor: col,
+          backgroundColor: col,
+          borderWidth: 2.2,
+          pointRadius: 0,
+          tension: 0.25
+        });
+        ds1.push({
+          label: `${T}-Yr Gumbel`,
+          data: DURATIONS_DAYS.map((d, j) => ({ x: T_HOURS[j], y: Number(state.gumbelIntensity[d][T].toFixed(4)) })),
+          borderColor: col,
+          backgroundColor: col,
+          showLine: false,
+          pointRadius: 4
+        });
+      });
+
+      state.charts.allT = new Chart(ctx1, {
+        type: 'line',
+        data: { datasets: ds1 },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { type: 'linear', title: { display: true, text: 'Duration t (hours)' }, min: 20, max: 245 },
+            y: { title: { display: true, text: 'Rainfall Intensity I (mm/hr)' } }
+          },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }
+        }
+      });
+
+      // Chart 2: Compare all 4 Equations for one Return Period
+      const Tsel = parseFloat($('selPlotReturn').value);
+      const scaleType = $('selScaleType').value;
+      const ctx2 = $('chartEqCompare').getContext('2d');
+      if (state.charts.compare) state.charts.compare.destroy();
+
+      const eqColors = { eq1: '#0284c7', eq2: '#f59e0b', eq3: '#ec4899', eq4: '#10b981' };
+      const ds2 = EQ_META.map(m => {
+        const fit = state.fits[Tsel][m.id];
+        return {
+          label: `${m.label} (R²=${fit.r2.toFixed(5)})`,
+          data: tGrid.map(t => ({ x: t, y: Number(m.fn(t, fit.params).toFixed(4)) })),
+          borderColor: eqColors[m.id],
+          backgroundColor: eqColors[m.id],
+          borderWidth: m.id === 'eq4' ? 2.6 : 1.8,
+          pointRadius: 0,
+          tension: 0.25
+        };
+      });
+      ds2.push({
+        label: `Gumbel Observed (${Tsel}-Yr)`,
+        data: DURATIONS_DAYS.map((d, j) => ({ x: T_HOURS[j], y: Number(state.gumbelIntensity[d][Tsel].toFixed(4)) })),
+        borderColor: '#0f172a',
+        backgroundColor: '#0f172a',
+        showLine: false,
+        pointRadius: 5
+      });
+
+      state.charts.compare = new Chart(ctx2, {
+        type: 'line',
+        data: { datasets: ds2 },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { type: scaleType, title: { display: true, text: 'Duration t (hours)' } },
+            y: { type: scaleType, title: { display: true, text: 'Rainfall Intensity I (mm/hr)' } }
+          },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }
+        }
+      });
+    }
+
+    function updateCalculator() {
+      const T = parseFloat($('calcReturn').value);
+      const t = Math.max(0.5, parseFloat($('calcDuration').value) || 24);
+      const fMap = state.fits[T];
+      if (!fMap) return;
+
+      const wrap = $('calcResults');
+      wrap.innerHTML = EQ_META.map((m, i) => {
+        const I = m.fn(t, fMap[m.id].params);
+        const depth = I * t;
+        return `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-600">Eq (${i + 1})</div>
+          <div class="text-sm font-bold text-sky-700 mt-0.5">${fmt(I, 3)} mm/hr</div>
+          <div class="text-[11px] text-slate-500">Depth: ${fmt(depth, 1)} mm</div>
+        </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6-SHEET EXCEL REPORT EXPORT
+    // =========================================================================
+    function downloadExcelReport() {
+      if (!state.amsYears.length) return;
+      const wb = XLSX.utils.book_new();
+      const colLet = idx => XLSX.utils.encode_col(idx);
+
+      // Sheet 1: Cleaned_Daily_Data
+      const s1 = [['Date', 'Year', 'Raw_Rainfall', 'Cleaned_Rainfall_mm', 'Status']];
+      state.records.forEach(r => {
+        s1.push([
+          r.dateStr,
+          r.year,
+          r.rawVal === null || r.rawVal === undefined ? '' : r.rawVal,
+          r.val === null ? '' : r.val,
+          r.val === null ? 'Missing' : 'Valid'
+        ]);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Cleaned_Daily_Data');
+
+      // Sheet 2: Missing_Value_Audit
+      const s2 = [['Year', 'Total_Rows', 'Valid_Days', 'Missing_Days', 'Completeness_Pct', 'Analysis_Status']];
+      Object.keys(state.yearStats).map(Number).sort((a, b) => a - b).forEach(yr => {
+        const st = state.yearStats[yr];
+        const pct = st.total > 0 ? Number(((st.valid / st.total) * 100).toFixed(2)) : 0;
+        s2.push([yr, st.total, st.valid, st.missing, pct, state.excludedYears.has(yr) ? 'Excluded' : 'Included']);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s2), 'Missing_Value_Audit');
+
+      // Sheet 3: Annual_Max_Series
+      const s3 = [['Year', ...DURATIONS_DAYS.map(d => `${d}_Day_Max_mm`)]];
+      state.amsYears.forEach(yr => {
+        s3.push([yr, ...DURATIONS_DAYS.map(d => Number(state.amsByDur[d][yr].toFixed(2)))]);
+      });
+      const nAms = state.amsYears.length;
+      const rLastAms = nAms + 1;
+      const meanRow = ['Mean'], sdRow = ['Std_Dev'], skewRow = ['Skewness'], minRow = ['Min'], maxRow = ['Max'];
+      DURATIONS_DAYS.forEach((_, j) => {
+        const cl = colLet(j + 1);
+        meanRow.push({ t: 'n', f: `AVERAGE(${cl}2:${cl}${rLastAms})` });
+        sdRow.push({ t: 'n', f: `STDEV(${cl}2:${cl}${rLastAms})` });
+        skewRow.push({ t: 'n', f: `SKEW(${cl}2:${cl}${rLastAms})` });
+        minRow.push({ t: 'n', f: `MIN(${cl}2:${cl}${rLastAms})` });
+        maxRow.push({ t: 'n', f: `MAX(${cl}2:${cl}${rLastAms})` });
+      });
+      s3.push(meanRow, sdRow, skewRow, minRow, maxRow);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s3), 'Annual_Max_Series');
+
+      // Sheet 4: Gumbel_Depth_Intensity (Live Excel formulas matching your Gumbel & Intensity sheets)
+      const { yn, sn } = getGumbelYnSn(nAms);
+      const rMean = nAms + 2;
+      const rSd = nAms + 3;
+      const s4 = [
+        ['Sample_Size_N', nAms, 'Yn', Number(yn.toFixed(4)), 'Sn', Number(sn.toFixed(4))],
+        [],
+        ['Duration_Days', 'Duration_t_hr', 'Return_Period_T_yr', 'Reduced_Variate_Yt', 'Frequency_Factor_Kt', 'Rainfall_Depth_mm', 'Intensity_I_mm_hr']
+      ];
+      let r4 = 4;
+      DURATIONS_DAYS.forEach((d, dIdx) => {
+        const amsCol = colLet(dIdx + 1);
+        state.returnPeriods.forEach(T => {
+          s4.push([
+            d,
+            d * 24,
+            T,
+            { t: 'n', f: `-(LN(LN(C${r4}/(C${r4}-1))))` },
+            { t: 'n', f: `(D${r4}-$D$1)/$F$1` },
+            { t: 'n', f: `Annual_Max_Series!${amsCol}${rMean}+Annual_Max_Series!${amsCol}${rSd}*E${r4}` },
+            { t: 'n', f: `F${r4}/B${r4}` }
+          ]);
+          r4++;
+        });
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), 'Gumbel_Depth_Intensity');
+
+      // Helper to build individual formula sheets matching your Excel layout
+      const buildFormulaSheet = (eqId, title, cols) => {
+        const aoa = [[title], []];
+        const parRows = {};
+        const startRows = {};
+        let cur = 3;
+        state.returnPeriods.forEach((T, tIdx) => {
+          aoa.push([`Return Period T = ${T} Years`]);
+          cur++;
+          aoa.push(cols);
+          cur++;
+          const rStart = cur;
+          const rEnd = cur + 5;
+          const rSum = cur + 6;
+          const rPar = cur + 7;
+          startRows[T] = rStart;
+          parRows[T] = rPar;
+
+          DURATIONS_DAYS.forEach((d, i) => {
+            const r = rStart + i;
+            // Row in Gumbel_Depth_Intensity for (d, T): 4 + i * returnPeriods.length + tIdx
+            const gRow = 4 + i * state.returnPeriods.length + tIdx;
+            if (eqId === 'eq1') {
+              aoa.push([
+                d, d * 24,
+                { t: 'n', f: `Gumbel_Depth_Intensity!G${gRow}` },
+                { t: 'n', f: `C${r}*B${r}` },
+                { t: 'n', f: `C${r}^2` },
+                { t: 'n', f: `(C${r}^2)*B${r}` },
+                { t: 'n', f: `$B$${rPar}/(B${r}+$D$${rPar})` },
+                { t: 'n', f: `C${r}-G${r}` },
+                { t: 'n', f: `(C${r}-G${r})^2` },
+                { t: 'n', f: `(C${r}-AVERAGE($C$${rStart}:$C$${rEnd}))^2` }
+              ]);
+            } else if (eqId === 'eq2') {
+              aoa.push([
+                d, d * 24,
+                { t: 'n', f: `Gumbel_Depth_Intensity!G${gRow}` },
+                { t: 'n', f: `LOG10(B${r})` },
+                { t: 'n', f: `LOG10(C${r})` },
+                { t: 'n', f: `D${r}^2` },
+                { t: 'n', f: `D${r}*E${r}` },
+                { t: 'n', f: `$B$${rPar}/(B${r}^$D$${rPar})` },
+                { t: 'n', f: `(C${r}-H${r})^2` },
+                { t: 'n', f: `(C${r}-AVERAGE($C$${rStart}:$C$${rEnd}))^2` }
+              ]);
+            } else if (eqId === 'eq3') {
+              aoa.push([
+                d, d * 24,
+                { t: 'n', f: `Gumbel_Depth_Intensity!G${gRow}` },
+                { t: 'n', f: `SQRT(B${r})` },
+                { t: 'n', f: `C${r}*D${r}` },
+                { t: 'n', f: `C${r}^2` },
+                { t: 'n', f: `(C${r}^2)*D${r}` },
+                { t: 'n', f: `$B$${rPar}/(D${r}+$D$${rPar})` },
+                { t: 'n', f: `(C${r}-H${r})^2` },
+                { t: 'n', f: `(C${r}-AVERAGE($C$${rStart}:$C$${rEnd}))^2` }
+              ]);
+            } else if (eqId === 'eq4') {
+              aoa.push([
+                d, d * 24,
+                { t: 'n', f: `Gumbel_Depth_Intensity!G${gRow}` },
+                { t: 'n', f: `LOG10(B${r}+$D$${rPar})` },
+                { t: 'n', f: `LOG10(C${r})` },
+                { t: 'n', f: `D${r}^2` },
+                { t: 'n', f: `D${r}*E${r}` },
+                { t: 'n', f: `$B$${rPar}/((B${r}+$D$${rPar})^$F$${rPar})` },
+                { t: 'n', f: `(C${r}-H${r})^2` },
+                { t: 'n', f: `(C${r}-AVERAGE($C$${rStart}:$C$${rEnd}))^2` }
+              ]);
+            }
+            cur++;
+          });
+
+          // SUM row
+          const sumRow = ['SUM (N = 6)', { t: 'n', f: `COUNT(B${rStart}:B${rEnd})` }];
+          for (let ci = 2; ci < 10; ci++) {
+            const cl = colLet(ci);
+            sumRow.push({ t: 'n', f: `SUM(${cl}${rStart}:${cl}${rEnd})` });
+          }
+          aoa.push(sumRow);
+          cur++;
+
+          // Parameter row
+          if (eqId === 'eq1') {
+            aoa.push([
+              'a =', { t: 'n', f: `(D${rSum}*E${rSum}-F${rSum}*C${rSum})/(B${rSum}*E${rSum}-C${rSum}^2)` },
+              'b =', { t: 'n', f: `(D${rSum}*C${rSum}-F${rSum}*B${rSum})/(B${rSum}*E${rSum}-C${rSum}^2)` },
+              'R2 =', { t: 'n', f: `1-(I${rSum}/J${rSum})` },
+              'RMSE =', { t: 'n', f: `SQRT(I${rSum}/B${rSum})` },
+              'MAE =', { t: 'n', f: `SUMPRODUCT(ABS(C${rStart}:C${rEnd}-G${rStart}:G${rEnd}))/B${rSum}` }
+            ]);
+          } else if (eqId === 'eq2') {
+            aoa.push([
+              'a =', { t: 'n', f: `10^((E${rSum}*F${rSum}-G${rSum}*D${rSum})/(B${rSum}*F${rSum}-D${rSum}^2))` },
+              'n =', { t: 'n', f: `(E${rSum}*D${rSum}-G${rSum}*B${rSum})/(B${rSum}*F${rSum}-D${rSum}^2)` },
+              'R2 =', { t: 'n', f: `1-(I${rSum}/J${rSum})` },
+              'RMSE =', { t: 'n', f: `SQRT(I${rSum}/B${rSum})` },
+              'MAE =', { t: 'n', f: `SUMPRODUCT(ABS(C${rStart}:C${rEnd}-H${rStart}:H${rEnd}))/B${rSum}` }
+            ]);
+          } else if (eqId === 'eq3') {
+            aoa.push([
+              'a =', { t: 'n', f: `(E${rSum}*F${rSum}-G${rSum}*C${rSum})/(B${rSum}*F${rSum}-C${rSum}^2)` },
+              'b =', { t: 'n', f: `(E${rSum}*C${rSum}-G${rSum}*B${rSum})/(B${rSum}*F${rSum}-C${rSum}^2)` },
+              'R2 =', { t: 'n', f: `1-(I${rSum}/J${rSum})` },
+              'RMSE =', { t: 'n', f: `SQRT(I${rSum}/B${rSum})` },
+              'MAE =', { t: 'n', f: `SUMPRODUCT(ABS(C${rStart}:C${rEnd}-H${rStart}:H${rEnd}))/B${rSum}` }
+            ]);
+          } else if (eqId === 'eq4') {
+            const bOpt = Number(state.fits[T].eq4.params[1].toFixed(4));
+            aoa.push([
+              'a =', { t: 'n', f: `10^((E${rSum}*F${rSum}-G${rSum}*D${rSum})/(B${rSum}*F${rSum}-D${rSum}^2))` },
+              'b =', bOpt,
+              'n =', { t: 'n', f: `(E${rSum}*D${rSum}-G${rSum}*B${rSum})/(B${rSum}*F${rSum}-D${rSum}^2)` },
+              'R2 =', { t: 'n', f: `1-(I${rSum}/J${rSum})` },
+              'RMSE =', { t: 'n', f: `SQRT(I${rSum}/B${rSum})` }
+            ]);
+          }
+          cur++;
+          aoa.push([]);
+          cur++;
+        });
+        return { aoa, parRows, startRows };
+      };
+
+      const sh1 = buildFormulaSheet('eq1', 'Talbot Formula: I = a / (t + b)', ['Duration (d)', 't (hr)', 'Observed I', 'I * t', 'I^2', 'I^2 * t', 'Fitted I', 'Residual', 'Squared Error', 'Total SS']);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh1.aoa), 'Talbot_Formula');
+
+      const sh2 = buildFormulaSheet('eq2', 'Bernard Formula: I = a / t^n', ['Duration (d)', 't (hr)', 'Observed I', 'log10(t)', 'log10(I)', '(log10 t)^2', 'log10(t)*log10(I)', 'Fitted I', 'Squared Error', 'Total SS']);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh2.aoa), 'Bernard_Formula');
+
+      const sh3 = buildFormulaSheet('eq3', 'Ishiguro Formula: I = a / (sqrt(t) + b)', ['Duration (d)', 't (hr)', 'Observed I', 'sqrt(t)', 'I * sqrt(t)', 'I^2', 'I^2 * sqrt(t)', 'Fitted I', 'Squared Error', 'Total SS']);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh3.aoa), 'Ishiguro_Formula');
+
+      const sh4 = buildFormulaSheet('eq4', 'Sherman Formula: I = a / (t + b)^n', ['Duration (d)', 't (hr)', 'Observed I', 'log10(t + b)', 'log10(I)', '(log10(t+b))^2', 'log10(t+b)*log10(I)', 'Fitted I', 'Squared Error', 'Total SS']);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh4.aoa), 'Sherman_Formula');
+
+      // Sheet 9: Comparison_Summary (Plain table with live formulas & Rank)
+      const sComp = [
+        ['Comparison Summary of Four IDF Equations'],
+        [],
+        ['Return_Period_T_yr', 'Equation', 'Formula', 'a', 'b', 'n', 'R2', 'RMSE_mm_hr', 'MAE_mm_hr']
+      ];
+      let rC = 4;
+      const r2ByEq = { 0: [], 1: [], 2: [], 3: [] };
+      const rmseByEq = { 0: [], 1: [], 2: [], 3: [] };
+      const maeByEq = { 0: [], 1: [], 2: [], 3: [] };
+
+      state.returnPeriods.forEach(T => {
+        const p1 = sh1.parRows[T], s1r = sh1.startRows[T];
+        const p2 = sh2.parRows[T], s2r = sh2.startRows[T];
+        const p3 = sh3.parRows[T], s3r = sh3.startRows[T];
+        const p4 = sh4.parRows[T], s4r = sh4.startRows[T];
+
+        const rowsMeta = [
+          ['Eq (1) - Talbot', 'I = a / (t + b)', `Talbot_Formula!B${p1}`, `Talbot_Formula!D${p1}`, '', `Talbot_Formula!F${p1}`, `Talbot_Formula!H${p1}`, `Talbot_Formula!J${p1}`],
+          ['Eq (2) - Bernard', 'I = a / t^n', `Bernard_Formula!B${p2}`, '', `Bernard_Formula!D${p2}`, `Bernard_Formula!F${p2}`, `Bernard_Formula!H${p2}`, `Bernard_Formula!J${p2}`],
+          ['Eq (3) - Ishiguro', 'I = a / (sqrt(t) + b)', `Ishiguro_Formula!B${p3}`, `Ishiguro_Formula!D${p3}`, '', `Ishiguro_Formula!F${p3}`, `Ishiguro_Formula!H${p3}`, `Ishiguro_Formula!J${p3}`],
+          ['Eq (4) - Sherman', 'I = a / (t + b)^n', `Sherman_Formula!B${p4}`, `Sherman_Formula!D${p4}`, `Sherman_Formula!F${p4}`, `Sherman_Formula!H${p4}`, `Sherman_Formula!J${p4}`, `SUMPRODUCT(ABS(Sherman_Formula!C${s4r}:C${s4r+5}-Sherman_Formula!H${s4r}:H${s4r+5}))/6`]
+        ];
+
+        rowsMeta.forEach((rm, eIdx) => {
+          sComp.push([
+            T,
+            rm[0],
+            rm[1],
+            { t: 'n', f: rm[2] },
+            rm[3] ? { t: 'n', f: rm[3] } : '',
+            rm[4] ? { t: 'n', f: rm[4] } : '',
+            { t: 'n', f: rm[5] },
+            { t: 'n', f: rm[6] },
+            { t: 'n', f: rm[7] }
+          ]);
+          r2ByEq[eIdx].push(`G${rC}`);
+          rmseByEq[eIdx].push(`H${rC}`);
+          maeByEq[eIdx].push(`I${rC}`);
+          rC++;
+        });
+      });
+
+      sComp.push([]);
+      rC++;
+      sComp.push(['Overall Best-Fit Ranking Across All Return Periods']);
+      rC++;
+      sComp.push(['Equation', 'Formula', 'Mean_R2', 'Mean_RMSE_mm_hr', 'Mean_MAE_mm_hr', 'Rank_by_R2', 'Remarks']);
+      rC++;
+      const rRankStart = rC;
+      const rRankEnd = rC + 3;
+      const eqInfo = [
+        ['Eq (1) - Talbot', 'I = a / (t + b)'],
+        ['Eq (2) - Bernard', 'I = a / t^n'],
+        ['Eq (3) - Ishiguro', 'I = a / (sqrt(t) + b)'],
+        ['Eq (4) - Sherman', 'I = a / (t + b)^n']
+      ];
+      eqInfo.forEach((ei, eIdx) => {
+        const rr = rC + eIdx;
+        sComp.push([
+          ei[0],
+          ei[1],
+          { t: 'n', f: `AVERAGE(${r2ByEq[eIdx].join(',')})` },
+          { t: 'n', f: `AVERAGE(${rmseByEq[eIdx].join(',')})` },
+          { t: 'n', f: `AVERAGE(${maeByEq[eIdx].join(',')})` },
+          { t: 'n', f: `RANK(C${rr},$C$${rRankStart}:$C$${rRankEnd})` },
+          { t: 's', f: `IF(F${rr}=1,"Best-Fitted IDF Equation",IF(F${rr}=2,"2nd Best Fit","Lower Fit"))` }
+        ]);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sComp), 'Comparison_Summary');
+
+      XLSX.writeFile(wb, 'Rainfall_Frequency_Report.xlsx');
+      showToast('Excel report with live formulas downloaded!', 'success');
+    }
+
+    // Sample & Template Generators
+    function loadSampleDataset() {
+      const aoa = [['Year', 'Month', 'Day', 'Rainfall_mm']];
+      let seed = 7319;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      for (let yr = 1995; yr <= 2024; yr++) {
+        const isLeap = (yr % 4 === 0 && yr % 100 !== 0) || (yr % 400 === 0);
+        const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        for (let m = 0; m < 12; m++) {
+          const monsoon = (m >= 4 && m <= 9);
+          for (let d = 1; d <= daysInMonth[m]; d++) {
+            if (yr === 2004 && m === 6 && d >= 10 && d <= 24) {
+              aoa.push([yr, m + 1, d, -99.9]);
+              continue;
+            }
+            let rain = 0;
+            const p = rand();
+            if (monsoon) {
+              if (p > 0.988) rain = 95 + Math.pow(rand(), 1.6) * 240;
+              else if (p > 0.64) rain = Math.pow(rand(), 2) * 58;
+            } else if (p > 0.92) {
+              rain = rand() * 18;
+            }
+            aoa.push([yr, m + 1, d, Number(rain.toFixed(1))]);
+          }
+        }
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Station_Data');
+      loadWorkbook(wb, 'Sample_Rainfall_Series.xlsx');
+    }
+
+    function downloadTemplate() {
+      const aoa = [
+        ['Year', 'Month', 'Day', 'Rainfall_mm'],
+        [2020, 1, 1, 0],
+        [2020, 1, 2, 14.5],
+        [2020, 1, 3, 52.0],
+        [2020, 1, 4, -99.9],
+        [2020, 1, 5, 6.2]
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Rainfall_Template');
+      XLSX.writeFile(wb, 'Rainfall_Input_Template.xlsx');
+      showToast('Template (.xlsx) downloaded.', 'success');
+    }
+
+    function loadWorkbook(wb, name) {
+      state.workbook = wb;
+      state.fileName = name;
+      $('fileNameLabel').textContent = name;
+      const sel = $('selSheet');
+      sel.innerHTML = '';
+      wb.SheetNames.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s; opt.textContent = s;
+        sel.appendChild(opt);
+      });
+      loadSheet(wb.SheetNames[0]);
+      showToast(`Loaded "${name}" successfully.`, 'success');
+    }
+
+    function handleUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array', cellDates: true });
+          loadWorkbook(wb, file.name);
+        } catch (err) {
+          showToast('Error reading file: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Event Bindings
+    $('fileInput').addEventListener('change', e => handleUpload(e.target.files[0]));
+    const dz = $('dropZone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-sky-500', 'bg-sky-50'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('border-sky-500', 'bg-sky-50'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('border-sky-500', 'bg-sky-50');
+      if (e.dataTransfer.files.length) handleUpload(e.dataTransfer.files[0]);
+    });
+
+    $('btnLoadSample').addEventListener('click', loadSampleDataset);
+    $('btnTemplate').addEventListener('click', downloadTemplate);
+    $('btnExportExcel').addEventListener('click', downloadExcelReport);
+    $('btnExportStep5').addEventListener('click', downloadExcelReport);
+
+    $('selSheet').addEventListener('change', e => loadSheet(e.target.value));
+    $('selHeaderRow').addEventListener('change', e => loadSheet($('selSheet').value, parseInt(e.target.value, 10)));
+    $('selDateMode').addEventListener('change', () => { syncDateModeUI(); ingestAndRun(); });
+    ['selDateCol', 'selYearCol', 'selMonthCol', 'selDayCol', 'selRainCol', 'inpMissingCodes'].forEach(id => {
+      $(id).addEventListener('change', () => { state.excludedYears.clear(); ingestAndRun(); });
+    });
+    ['selGumbelMode', 'inpReturnPeriods'].forEach(id => {
+      $(id).addEventListener('change', () => computePipeline());
+    });
+
+    $('chkOnlyMissing').addEventListener('change', renderStep1);
+    $('btnExclEmpty').addEventListener('click', () => {
+      Object.entries(state.yearStats).forEach(([yr, st]) => { if (st.valid === 0) state.excludedYears.add(Number(yr)); });
+      renderYearChips(); computePipeline();
+    });
+    $('btnExcl350').addEventListener('click', () => {
+      Object.entries(state.yearStats).forEach(([yr, st]) => { if (st.valid < 350) state.excludedYears.add(Number(yr)); });
+      renderYearChips(); computePipeline();
+    });
+    $('btnInclAll').addEventListener('click', () => {
+      state.excludedYears.clear();
+      renderYearChips(); computePipeline();
+    });
+
+    $('selCurveEq').addEventListener('change', renderStep4Charts);
+    $('selPlotReturn').addEventListener('change', renderStep4Charts);
+    $('selScaleType').addEventListener('change', renderStep4Charts);
+    $('calcReturn').addEventListener('change', updateCalculator);
+    $('calcDuration').addEventListener('input', updateCalculator);
+
+    $('stepperSection').querySelectorAll('.step-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const step = btn.dataset.step;
+        $('stepperSection').querySelectorAll('.step-card').forEach(b => {
+          b.classList.remove('active');
+          b.querySelector('span').className = 'w-7 h-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0';
+        });
+        btn.classList.add('active');
+        btn.querySelector('span').className = 'w-7 h-7 rounded-lg bg-sky-600 text-white font-bold text-xs flex items-center justify-center shrink-0';
+
+        document.querySelectorAll('.step-panel').forEach(p => p.classList.add('hidden'));
+        $(`step-${step}`).classList.remove('hidden');
+        if (step === '4') renderStep4Charts();
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
